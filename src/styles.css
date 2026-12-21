@@ -1,0 +1,9 @@
+@import "tailwindcss";
+:root { font-family: system-ui, sans-serif; color: #17212e; background: #eef2f5; }
+body { margin: 0; min-width: 280px; min-height: 100dvh; }
+.shell { max-width: 620px; margin: auto; padding: max(40px, env(safe-area-inset-top)) 24px max(40px, env(safe-area-inset-bottom)); }
+.mark { color: #407b75; }
+h1 { font-size: 2.3rem; font-weight: 650; margin-top: 12px; }
+p { margin: 8px 0 28px; color: #526174; }
+section { display: flex; gap: 12px; align-items: flex-start; padding: 16px; background: white; border: 1px solid #d9e0e6; border-radius: 12px; margin: 12px 0; }
+section svg { flex-shrink: 0; color: #407b75; }

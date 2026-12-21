@@ -1,0 +1,30 @@
+use serde::Serialize;
+use tauri_plugin_sql::{Migration, MigrationKind};
+const SCHEMA: &str = include_str!("../migrations/001_initial.sql");
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FoundationStatus { version: &'static str, schema_version: u32 }
+#[tauri::command]
+fn foundation_status() -> FoundationStatus {
+    FoundationStatus { version: env!("CARGO_PKG_VERSION"), schema_version: 1 }
+}
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_sql::Builder::default().add_migrations(
+            "sqlite:devtask.db",
+            vec![Migration { version: 1, description: "initial_schema", sql: SCHEMA, kind: MigrationKind::Up }]
+        ).build())
+        .invoke_handler(tauri::generate_handler![foundation_status])
+        .run(tauri::generate_context!())
+        .expect("failed to run DevTask");
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn status_version_is_current() {
+        assert_eq!(foundation_status().schema_version, 1);
+        assert!(!SCHEMA.is_empty());
+    }
+}

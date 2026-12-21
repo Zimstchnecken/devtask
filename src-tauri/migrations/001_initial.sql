@@ -1,0 +1,17 @@
+CREATE TABLE projects (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL CHECK(length(trim(name)) > 0), description TEXT NOT NULL DEFAULT '', archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1)), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE tasks (id TEXT PRIMARY KEY NOT NULL, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, title TEXT NOT NULL CHECK(length(trim(title)) > 0), details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'todo' CHECK(status IN ('todo','doing','done')), priority INTEGER NOT NULL DEFAULT 0 CHECK(priority BETWEEN 0 AND 3), due_at TEXT, completed_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE tags (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) > 0));
+CREATE TABLE task_tags (task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE, PRIMARY KEY(task_id,tag_id));
+CREATE TABLE goals (id TEXT PRIMARY KEY NOT NULL, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, title TEXT NOT NULL CHECK(length(trim(title)) > 0), target_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE milestones (id TEXT PRIMARY KEY NOT NULL, goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE, title TEXT NOT NULL CHECK(length(trim(title)) > 0), completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0,1)), due_at TEXT);
+CREATE TABLE notes (id TEXT PRIMARY KEY NOT NULL, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE focus_sessions (id TEXT PRIMARY KEY NOT NULL, task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL, started_at TEXT NOT NULL, ended_at TEXT, duration_seconds INTEGER NOT NULL DEFAULT 0 CHECK(duration_seconds >= 0));
+CREATE TABLE app_settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+CREATE INDEX tasks_project_idx ON tasks(project_id);
+CREATE INDEX tasks_due_idx ON tasks(due_at);
+CREATE INDEX tasks_status_idx ON tasks(status);
+CREATE INDEX task_tags_tag_idx ON task_tags(tag_id);
+CREATE INDEX milestones_goal_idx ON milestones(goal_id);
+CREATE INDEX goals_project_idx ON goals(project_id);
+CREATE INDEX notes_project_idx ON notes(project_id);
+CREATE INDEX focus_sessions_task_idx ON focus_sessions(task_id);

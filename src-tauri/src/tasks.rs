@@ -12,7 +12,7 @@ pub struct Task {
     due_at: Option<String>,
     project_id: Option<String>,
 }
-async fn pool(state: &DbInstances) -> Result<SqlitePool, String> {
+pub(crate) async fn pool(state: &DbInstances) -> Result<SqlitePool, String> {
     let instances = state.0.read().await;
     match instances.get("sqlite:devtask.db") {
         Some(DbPool::Sqlite(pool)) => Ok(pool.clone()),

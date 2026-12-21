@@ -3,27 +3,29 @@ import { Plus, Search, Play, Pause, RotateCcw, Check, Download, Database } from 
 import { ProjectSelect } from './PlannerViews'
 import { type Project } from './planner'
 import { type Task, todayKey } from './tasks'
-import { databaseIntegrity, deleteNote, exportBackup, listLocalBackups, readLocalBackup, newNote, restoreBackup, saveFocusSession, saveNote, searchNotes, setSetting, timerLabel, timerRemaining, type BackupResult, type FocusSession, type Note, type Workspace } from './workspace'
+import { databaseIntegrity, loadFocusRecovery, saveFocusRecovery, deleteNote, exportBackup, listLocalBackups, readLocalBackup, newNote, restoreBackup, saveFocusSession, saveNote, searchNotes, setSetting, timerLabel, timerRemaining, type BackupResult, type FocusSession, type Note, type Workspace, type RunningFocus } from './workspace'
 type Shared={data:Workspace;tasks:Task[];projects:Project[];disabled:boolean;mutate:(a:()=>Promise<void>)=>Promise<boolean>}
-type Running={id:string;startedAt:string;total:number;remaining:number;deadline:number|null;taskId:string|null}
+type Running=RunningFocus
 
 export function Focus({data,tasks,disabled,mutate,onActive}:{data:Workspace;tasks:Task[];disabled:boolean;mutate:Shared['mutate'];onActive:(active:boolean)=>void}){
-  const [minutes,setMinutes]=useState<number|null>(null)
-  const [taskId,setTaskId]=useState<string|null>(null)
-  const [run,setRun]=useState<Running|null>(null)
+  const [recovery]=useState(loadFocusRecovery)
+  const [minutes,setMinutes]=useState<number|null>(recovery.run ? recovery.run.total/60 : null)
+  const [taskId,setTaskId]=useState<string|null>(recovery.run?.taskId??recovery.pending?.taskId??null)
+  const [run,setRun]=useState<Running|null>(recovery.run)
   const [now,setNow]=useState(Date.now())
-  const [pending,setPending]=useState<FocusSession|null>(null)
+  const [pending,setPending]=useState<FocusSession|null>(recovery.pending)
   const [saveFailed,setSaveFailed]=useState(false)
   const saving=useRef(false)
   const duration=minutes??(Number(data.settings.focusMinutes)||25)
   const remaining=run?(run.deadline===null?run.remaining:timerRemaining(run.deadline,now)):duration*60
   const active=!!run||!!pending
   useEffect(()=>{onActive(active)},[active,onActive])
+  useEffect(()=>{saveFocusRecovery({run,pending})},[run,pending])
   useEffect(()=>{if(run?.deadline==null)return; const update=()=>setNow(Date.now());const t=window.setInterval(update,250);document.addEventListener('visibilitychange',update);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',update)}},[run?.deadline])
   const finish=(r:Running,secondsLeft:number)=>{
     const elapsed=r.total-secondsLeft
     if(elapsed<=0){setRun(null);return}
-    const end=new Date(Date.now()).toISOString()
+    const end=new Date(r.deadline!==null&&secondsLeft===0?Math.min(Date.now(),r.deadline):Date.now()).toISOString()
     setPending({id:r.id,taskId:r.taskId,startedAt:r.startedAt,endedAt:end,durationSeconds:elapsed})
     setRun(null);setSaveFailed(false)
   }
@@ -34,7 +36,7 @@ export function Focus({data,tasks,disabled,mutate,onActive}:{data:Workspace;task
     void mutate(()=>saveFocusSession(pending)).then(ok=>{if(ok)setPending(null);else setSaveFailed(true)}).finally(()=>{saving.current=false})
   },[pending,disabled,saveFailed,mutate])
   const start=()=>{const stamp=Date.now();setNow(stamp);if(run){setRun({...run,deadline:stamp+run.remaining*1000})}else setRun({id:crypto.randomUUID(),startedAt:new Date(stamp).toISOString(),total:duration*60,remaining:duration*60,deadline:stamp+duration*60*1000,taskId})}
-  const pause=()=>{if(run?.deadline!=null)setRun({...run,remaining:timerRemaining(run.deadline,Date.now()),deadline:null})}
+  const pause=()=>{if(run?.deadline!=null){const left=timerRemaining(run.deadline,Date.now());if(left===0)finish(run,0);else setRun({...run,remaining:left,deadline:null})}}
   const totalToday=data.sessions.filter(s=>todayKey(new Date(s.endedAt))===todayKey()).reduce((sum,s)=>sum+s.durationSeconds,0)
   return <><div className="focus-layout"><div className="stack"><section className="panel focus-timer"><div className="filters focus-presets">{[15,25,45,60].map(m=><button key={m} disabled={active} className={duration===m?'active':''} onClick={()=>setMinutes(m)}>{m} min</button>)}</div><small>{pending?(saveFailed?'SESSION NOT SAVED':'SAVING SESSION'):run?(run.deadline===null?'PAUSED':'IN FOCUS'):'READY · DEEP WORK'}</small><div className="timer-number" role="timer" aria-label="Remaining focus time">{timerLabel(remaining)}</div><progress max={run?.total||duration*60} value={(run?.total||duration*60)-remaining}/><div className="focus-actions">{run?.deadline!=null?<button className="primary" onClick={pause}><Pause size={18}/> Pause</button>:<button className="primary" disabled={disabled||!!pending} onClick={start}><Play size={18}/> {run?'Resume':'Start session'}</button>}<button className="outline-button" disabled={!run} onClick={()=>{if(window.confirm('Discard this unfinished focus session?'))setRun(null)}}><RotateCcw size={17}/> Reset</button><button className="outline-button" disabled={!run||!!pending} onClick={()=>{if(run)finish(run,run.deadline===null?run.remaining:timerRemaining(run.deadline,Date.now()))}}><Check size={17}/> Complete early</button></div>{saveFailed&&<button className="outline-button" disabled={disabled} onClick={()=>setSaveFailed(false)}>Retry saving session</button>}</section><section className="panel"><div className="panel-head"><h2>Linked task</h2><small>Optional</small></div><div className="edit-form"><label>Task<select disabled={active} value={taskId||''} onChange={e=>setTaskId(e.target.value||null)}><option value="">No linked task</option>{tasks.filter(t=>t.status!=='done'||t.id===taskId).map(t=><option value={t.id} key={t.id}>{t.title}</option>)}</select></label></div></section></div><div className="stack"><section className="panel"><div className="panel-head"><h2>Today</h2></div><div className="stats"><strong>{Math.floor(totalToday/60)} min</strong><span>{data.sessions.filter(s=>todayKey(new Date(s.endedAt))===todayKey()).length} focus sessions completed</span></div></section><section className="panel"><div className="panel-head"><h2>Session history</h2><small>{data.sessions.length} entries</small></div>{data.sessions.length?data.sessions.map(s=><div className="event-row" key={s.id}><strong>{tasks.find(t=>t.id===s.taskId)?.title||'Unlinked focus'}</strong><small>{new Date(s.endedAt).toLocaleString()} · {timerLabel(s.durationSeconds)}</small></div>):<div className="empty">No completed sessions yet.</div>}</section></div></div></>
 }

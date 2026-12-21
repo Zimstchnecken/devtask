@@ -1,0 +1,72 @@
+name: Release candidate packages
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'package*.json'
+      - 'index.html'
+      - 'vite.config.*'
+      - '.github/workflows/release-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc-packages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: rustup update stable
+      - run: npm ci
+      - run: npm test
+      - run: npm run tauri build -- --bundles nsis,msi
+      - name: Stage Windows installers and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-candidate
+          Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe,src-tauri/target/release/bundle/msi/*.msi | Copy-Item -Destination release-candidate
+          if (!(Get-ChildItem release-candidate/*.exe) -or !(Get-ChildItem release-candidate/*.msi)) { throw "Missing installer" }
+          Get-ChildItem release-candidate -File | ForEach-Object { "$( (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() )  $($_.Name)" } | Set-Content -Encoding ascii release-candidate/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevTask-Windows-x64-test-installers
+          path: release-candidate/
+          if-no-files-found: error
+          retention-days: 30
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    env:
+      APPLE_SIGNING_IDENTITY: "-"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: rustup update stable
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+      - run: npm test
+      - run: npm run tauri build -- --target universal-apple-darwin --bundles dmg
+      - name: Stage macOS disk image and checksum
+        run: |
+          mkdir -p release-candidate
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg release-candidate/
+          cd release-candidate
+          shasum -a 256 *.dmg > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DevTask-macOS-universal-test-dmg
+          path: release-candidate/
+          if-no-files-found: error
+          retention-days: 30

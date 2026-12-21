@@ -41,6 +41,7 @@ pub async fn save_focus_session(state:State<'_,DbInstances>,session:FocusSession
 pub async fn set_setting(state:State<'_,DbInstances>,key:String,value:String)->Result<(),String>{
     let allowed=match key.as_str(){
         "theme"=>matches!(value.as_str(),"light"|"dark"),
+        "deadlineReminders"=>matches!(value.as_str(),"true"|"false"),
         "reducedMotion"=>matches!(value.as_str(),"true"|"false"),
         "focusMinutes"=>matches!(value.as_str(),"15"|"25"|"45"|"60"),
         _=>false

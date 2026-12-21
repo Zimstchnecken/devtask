@@ -31,3 +31,9 @@ Independent SQLite tests: `python -m unittest discover -s tests -v`. Native test
 - [Roadmap](docs/roadmap.md)
 - [Local data and privacy](docs/data-and-privacy.md)
 - [Release checklist](docs/release-checklist.md)
+
+## Desktop sticky tasks (Windows and macOS)
+
+Pin any unfinished task from a task list using its pin icon. Each task has its own independently draggable, resizable, always-on-top window, with a deadline, priority, notes, completion and 15-minute snooze. Multiple notes can stay open simultaneously. Completing a note updates the original task. Pinned notes reopen when DevTask starts; their exact previous window coordinates are not yet persisted. The native close button closes a note for this session; use Unpin to remove it permanently, or Settings to reopen a pinned note.
+
+By default, high-priority tasks due tomorrow, today, or overdue open an automatic reminder (once per due date, unless snoozed). In Settings you can disable automatic deadline reminders and opt into launching at OS sign-in. Closing the main window minimizes it to the tray when available; Quit in the tray exits the app and stops reminders until relaunched. The desktop companion is offline and needs DevTask to be running. Mobile builds keep the usual task UI; native Android/iOS home-screen widgets are not part of this desktop phase.

@@ -1,20 +1,40 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { CalendarDays, CheckSquare, CircleHelp, Clock, Folder, Goal, House, Menu, Moon, NotebookPen, Plus, Search, Settings, Sun, X } from 'lucide-react'
 import { getFoundationStatus } from './native'
-import { CheckCircle2, Database, Laptop } from 'lucide-react'
+import { deleteTask, filteredTasks, listTasks, newTask, saveTask, todayKey, type Task } from './tasks'
+const nav = [{name:'Today', icon:House},{name:'Tasks',icon:CheckSquare},{name:'Projects',icon:Folder},{name:'Goals',icon:Goal},{name:'Calendar',icon:CalendarDays},{name:'Focus',icon:Clock},{name:'Notes',icon:NotebookPen},{name:'Settings',icon:Settings}]
+const priorities = ['None','Low','Medium','High']
 export function App() {
-  const [status, setStatus] = useState('Checking native runtime…')
-  useEffect(() => {
-    let active = true
-    getFoundationStatus().then(value => {
-      if (active) setStatus(value ? `Native runtime connected · v${value.version} · schema ${value.schemaVersion}` : 'Browser development preview · native runtime unavailable')
-    }).catch(() => { if (active) setStatus('Native initialization check failed. Restart the application and check the development logs.') })
-    return () => { active = false }
-  }, [])
-  return <main className="shell">
-    <div className="mark"><CheckCircle2 size={32}/></div>
-    <h1>DevTask</h1>
-    <p>Desktop and mobile application foundation</p>
-    <section aria-live="polite"><Laptop size={20}/><span>{status}</span></section>
-    <section><Database size={20}/><span>SQLite local database foundation. Feature modules will follow the approved UI/UX design.</span></section>
-  </main>
+  const [page,setPage] = useState('Today')
+  const [dark,setDark] = useState(false)
+  const [more,setMore] = useState(false)
+  const [tasks,setTasks] = useState<Task[]>([])
+  const [draft,setDraft] = useState<Task|null>(null)
+  const [query,setQuery] = useState('')
+  const [filter,setFilter] = useState('All')
+  const [capture,setCapture] = useState('')
+  const [error,setError] = useState('')
+  const [busy,setBusy] = useState(false)
+  const [ready,setReady] = useState(false)
+  const [loading,setLoading] = useState(true)
+  const day = todayKey()
+  useEffect(() => { let active=true; getFoundationStatus().then(async s => { const data=await listTasks(); if(active){setReady(!!s);setTasks(data)} }).catch(e=>{if(active)setError(String(e))}).finally(()=>{if(active)setLoading(false)}); return()=>{active=false} },[])
+  const go=(p:string)=>{setPage(p);setMore(false);setDraft(null);setFilter('All');setQuery('')}
+  const mutate=async (action:()=>Promise<void>)=>{setBusy(true);setError('');try{await action();setTasks(await listTasks());return true}catch(e){setError(String(e));return false}finally{setBusy(false)}}
+  const captureTask=async(e:FormEvent)=>{e.preventDefault();if(!capture.trim())return;if(await mutate(()=>saveTask(newTask(capture.trim(),day))))setCapture('')}
+  const persist=async(e:FormEvent)=>{e.preventDefault();if(draft && await mutate(()=>saveTask({...draft,title:draft.title.trim()})))setDraft(null)}
+  const shown=filteredTasks(tasks,query,page==='Today'?'Today':filter,day)
+  const rows=(items:Task[])=>items.length ? <ul className="task-list">{items.map(t=><li key={t.id}><input type="checkbox" aria-label={'Complete '+t.title} checked={t.status==='done'} disabled={busy||!ready} onChange={()=>void mutate(()=>saveTask({...t,status:t.status==='done'?'todo':'done'}))}/><button className={'task-title '+(t.status==='done'?'done':'')} onClick={()=>setDraft({...t})}>{t.title}<small>{t.details}</small></button><span className={'priority p'+t.priority}>{t.status==='done'?'Done':priorities[t.priority]}</span><time>{t.dueAt?.slice(0,10)||'—'}</time></li>)}</ul>:<div className="empty"><CheckSquare size={27}/><strong>{loading?'Loading local tasks…':'No tasks here'}</strong><span>{query?'Try a different search.':'Add a task to start planning your day.'}</span></div>
+  return <div className={'app '+(dark?'dark':'')}>
+    <aside className="sidebar"><div className="brand">DevTask <small>v0.1</small></div><nav aria-label="Desktop navigation">{nav.map(({name,icon:Icon})=><button key={name} aria-current={page===name?'page':undefined} onClick={()=>go(name)}><Icon size={18}/>{name}</button>)}</nav><div className="sidebar-footer"><span><i className="dot"/> {ready?'On this device':loading?'Connecting…':'Preview only'}</span><button onClick={()=>setDark(!dark)}>{dark?<Sun size={17}/>:<Moon size={17}/>} {dark?'Paper light':'Ink dark'}</button></div></aside>
+    <main className="workspace"><header className="header"><div><h1>{page}</h1><span className="muted">{new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</span></div><button className="mobile-theme" aria-label="Toggle appearance" onClick={()=>setDark(!dark)}>{dark?<Sun/>:<Moon/>}</button>{page==='Tasks'&&<button className="primary" disabled={!ready||busy} onClick={()=>setDraft(newTask())}><Plus size={17}/> New task</button>}</header>
+    {error&&<div role="alert" className="error">{error}</div>}{!ready&&!loading&&<div className="notice">Preview mode. Open the installed DevTask application to save data.</div>}
+    {page==='Today'&&<><form className="capture" onSubmit={captureTask}><input aria-label="Quick capture task" placeholder="Quick capture task" value={capture} onChange={e=>setCapture(e.target.value)}/><button className="primary" disabled={!ready||busy||!capture.trim()}><Plus size={17}/> Add task</button></form><div className="today-grid"><section className="panel"><div className="panel-head"><h2>Actionable tasks</h2><span className="muted">{shown.filter(x=>x.status!=='done').length} open</span></div>{rows(shown)}</section><section className="panel"><div className="panel-head"><h2>Schedule</h2></div>{rows(tasks.filter(t=>t.dueAt?.slice(0,10)===day))}</section><section className="panel"><div className="panel-head"><h2>Progress</h2></div><div className="stats"><strong>{tasks.filter(t=>t.status==='done').length}</strong><span>Tasks completed</span><progress max={Math.max(1,tasks.length)} value={tasks.filter(t=>t.status==='done').length}/></div></section></div></>}
+    {page==='Tasks'&&<section className="panel"><div className="toolbar"><label className="search"><Search size={17}/><input placeholder="Search tasks" aria-label="Search tasks" value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="filters">{['All','Today','High priority','Completed'].map(f=><button className={filter===f?'active':''} key={f} onClick={()=>setFilter(f)}>{f}</button>)}</div></div>{rows(shown)}</section>}
+    {!['Today','Tasks'].includes(page)&&<section className="panel empty"><CircleHelp size={28}/><strong>{page} is in development</strong><span>The Stitch design is ready; its local data features have not been connected yet.</span></section>}
+    </main>
+    {draft&&<aside className="inspector" aria-label="Task details"><div className="panel-head"><h2>Task details</h2><button aria-label="Close task details" onClick={()=>setDraft(null)}><X size={20}/></button></div><form onSubmit={persist}><label>Title<input required maxLength={1000} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label><label>Priority<select value={draft.priority} onChange={e=>setDraft({...draft,priority:+e.target.value})}>{priorities.map((p,i)=><option key={p} value={i}>{p}</option>)}</select></label><label>Due date<input type="date" value={draft.dueAt?.slice(0,10)||''} onChange={e=>setDraft({...draft,dueAt:e.target.value||null})}/></label><label>Status<select value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value as Task['status']})}><option value="todo">To do</option><option value="doing">In progress</option><option value="done">Done</option></select></label><label>Notes<textarea rows={5} value={draft.details} onChange={e=>setDraft({...draft,details:e.target.value})}/></label><div className="row-actions">{tasks.some(t=>t.id===draft.id)&&<button type="button" className="danger" disabled={busy} onClick={async()=>{if(window.confirm('Delete this task?')&&await mutate(()=>deleteTask(draft.id)))setDraft(null)}}>Delete</button>}<button className="primary" disabled={busy||!ready||!draft.title.trim()}>Save changes</button></div></form></aside>}
+    {more&&<div className="more-sheet" role="dialog" aria-label="More modules"><button onClick={()=>setMore(false)} aria-label="Close menu"><X/></button>{nav.filter(n=>['Projects','Goals','Notes','Settings'].includes(n.name)).map(({name,icon:Icon})=><button key={name} onClick={()=>go(name)}><Icon size={19}/>{name}</button>)}</div>}
+    <nav className="bottom-nav" aria-label="Mobile navigation">{nav.filter(n=>['Today','Tasks','Calendar','Focus'].includes(n.name)).map(({name,icon:Icon})=><button key={name} aria-current={page===name?'page':undefined} onClick={()=>go(name)}><Icon size={20}/>{name}</button>)}<button aria-expanded={more} onClick={()=>setMore(!more)}><Menu size={20}/>More</button></nav>
+  </div>
 }

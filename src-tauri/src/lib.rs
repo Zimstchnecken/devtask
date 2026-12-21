@@ -1,3 +1,4 @@
+mod tasks;
 use serde::Serialize;
 use tauri_plugin_sql::{Migration, MigrationKind};
 const SCHEMA: &str = include_str!("../migrations/001_initial.sql");
@@ -15,7 +16,7 @@ pub fn run() {
             "sqlite:devtask.db",
             vec![Migration { version: 1, description: "initial_schema", sql: SCHEMA, kind: MigrationKind::Up }]
         ).build())
-        .invoke_handler(tauri::generate_handler![foundation_status])
+        .invoke_handler(tauri::generate_handler![foundation_status, tasks::list_tasks, tasks::save_task, tasks::delete_task])
         .run(tauri::generate_context!())
         .expect("failed to run DevTask");
 }

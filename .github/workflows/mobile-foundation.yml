@@ -59,4 +59,4 @@ jobs:
       - run: npm ci
       - run: npm run tauri ios init -- --ci
       - name: Check iOS simulator build
-        run: npm run tauri ios build -- --debug --target aarch64-sim -- CODE_SIGNING_ALLOWED=NO
+        run: npm run tauri ios build -- --debug --target aarch64-sim

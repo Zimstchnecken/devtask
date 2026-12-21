@@ -12,6 +12,9 @@ Build success is not proof of end-to-end functionality. Test on a clean install 
 - [ ] Start, pause, resume and complete a focus session; check history and reopen app during an unfinished session.
 - [ ] Create/search/edit/save a note, change preferences, then relaunch.
 - [ ] Generate backup, change records, restore backup; verify safety copy and original records. Attempt restoration of malformed JSON and invalid relationships; verify existing data remains intact.
+- [ ] Pin two unfinished tasks; drag and resize them independently, verify always-on-top and complete/unpin without deleting the original task.
+- [ ] Test a high-priority task due today, snooze for 15 minutes, verify automatic reminder and that it does not repeatedly reopen after dismissal.
+- [ ] Close main window, verify tray reopen, Quit behavior, and opt-in launch-at-login. Relaunch and verify pinned tasks reappear (exact position restoration is not implemented).
 - [ ] Verify keyboard shortcuts, visible focus outlines, tab order, light/dark contrast and 1366x768 window layout.
 
 ## macOS
